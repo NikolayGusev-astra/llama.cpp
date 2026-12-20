@@ -12,9 +12,9 @@ int get_mmvq_mmid_max_batch(ggml_type type, int cc);
 void ggml_cuda_mul_mat_vec_q(ggml_backend_cuda_context & ctx,
     const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst, const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
 
-// Lazily expands TQ1_58 tensors into a device-side TQ1_0 shadow buffer (same trits,
-// 54-byte blocks) so the optimized ternary MMVQ/convert kernels can be used.
-const void * ggml_cuda_tq1_58_get_shadow_tq1_0(const ggml_tensor * tensor, cudaStream_t stream);
+// Lazily expands TQ1_58 tensors into a device-side TQ2_0 shadow buffer (same trits,
+// 2-bit codes in 66-byte blocks) so the optimized ternary MMVQ/MMQ/convert kernels can be used.
+const void * ggml_cuda_tq1_58_get_shadow_tq2_0(const ggml_tensor * tensor, cudaStream_t stream);
 
 void ggml_cuda_op_mul_mat_vec_q(
     ggml_backend_cuda_context & ctx,
