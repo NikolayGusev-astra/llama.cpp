@@ -202,7 +202,7 @@ static constexpr __device__ ggml_cuda_mmq_util_funcs ggml_cuda_mmq_get_util_func
             case GGML_TYPE_TQ2_0:
                 return ggml_cuda_mmq_util_funcs(
                     VDR_TQ2_0_Q8_1_MMQ,
-                    ggml_cuda_mmq_load_tiles_tq2_0<type, J, fallback>,
+                    ggml_cuda_mmq_load_tiles_tq2_0<type, J, fallback, has_fusion>,
                     ggml_cuda_mmq_vec_dot_q8_0_q8_1_dp4a<type, J, fallback>);
 // ---------------------------------------------------------------------------------------------
             case GGML_TYPE_Q2_K:
@@ -358,7 +358,7 @@ static constexpr __device__ ggml_cuda_mmq_util_funcs ggml_cuda_mmq_get_util_func
         case GGML_TYPE_TQ2_0:
             return ggml_cuda_mmq_util_funcs(
                 -1,
-                ggml_cuda_mmq_load_tiles_tq2_0<type, J, fallback>,
+                ggml_cuda_mmq_load_tiles_tq2_0<type, J, fallback, has_fusion>,
                 ggml_cuda_mmq_vec_dot_q8_0_q8_1_mma<type, J, fallback, MMQ_Q8_1_DS_LAYOUT_D4>);
 // ---------------------------------------------------------------------------------------------
         case GGML_TYPE_Q2_K:
@@ -619,7 +619,7 @@ static __global__ void mul_mat_q(
         const uint3 sample_ratio, const uint3 nsamples_y, const int stride_sample_x, const int stride_sample_y, const int stride_sample_dst,
         const uint3 ntj, const uint3 ntizw, const ggml_type type_dst) {
 
-#ifdef TURING_MMA_AVAILABLE
+#if defined(TURING_MMA_AVAILABLE) || defined(AMD_WMMA_AVAILABLE)
     constexpr bool fusion_available = true;
 #else
     constexpr bool fusion_available = false;
