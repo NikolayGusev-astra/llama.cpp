@@ -336,10 +336,30 @@ static_assert(sizeof(block_ptq1_0) == sizeof(ggml_half) + QK_PTQ1_0 / 64 + (QK_P
 #pragma pack(push, 1)
 typedef struct {
     uint8_t qs[51];
+#if defined(GGML_COMMON_DECL_CUDA) || defined(GGML_COMMON_DECL_MUSA)
+    // CUDA/MUSA half carries __align__(2), which #pragma pack cannot shrink:
+    // keep the fp16 scale as raw little-endian bytes so sizeof stays 53.
+    uint8_t d_bytes[2];
+#else
     ggml_half d;
+#endif
 } block_tq1_58;
 #pragma pack(pop)
 static_assert(sizeof(block_tq1_58) == 53, "wrong tq1_58 block size/padding");
+
+#if defined(GGML_COMMON_DECL_CUDA) || defined(GGML_COMMON_DECL_MUSA)
+static __device__ __forceinline__ float tq1_58_d_f32(const block_tq1_58 * blk) {
+    const unsigned short bits = (unsigned short) (blk->d_bytes[0] | ((unsigned short) blk->d_bytes[1] << 8));
+    __half_raw hr;
+    hr.x = bits;
+    return __half(hr);
+}
+static __device__ __forceinline__ ggml_half tq1_58_d_half(const block_tq1_58 * blk) {
+    __half_raw hr;
+    hr.x = (unsigned short) (blk->d_bytes[0] | ((unsigned short) blk->d_bytes[1] << 8));
+    return __half(hr);
+}
+#endif
 
 //
 // Super-block quantization structures

@@ -417,12 +417,23 @@ void ggml_cuda_mul_mat_q(
     ggml_cuda_mul_mat_q_switch_type(ctx, args, stream, prec_src1);
 }
 
+
+// GGML_CUDA_TQ1_58_NO_SHADOW=1: use the direct TQ1_58 kernels instead of the
+// lazy TQ2_0 shadow copy. Saves ~0.97 GB of device memory; decode is slower.
+static bool ggml_cuda_tq1_58_shadow_disabled() {
+    static const bool disabled = [] {
+        const char * v = getenv("GGML_CUDA_TQ1_58_NO_SHADOW");
+        return v != nullptr && v[0] != '0' && v[0] != '\0';
+    }();
+    return disabled;
+}
+
 bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t n_experts) {
 #ifdef GGML_CUDA_FORCE_CUBLAS
     return false;
 #endif // GGML_CUDA_FORCE_CUBLAS
 
-    if (type == GGML_TYPE_TQ1_58) {
+    if (type == GGML_TYPE_TQ1_58 && !ggml_cuda_tq1_58_shadow_disabled()) {
         type = GGML_TYPE_TQ2_0;
     }
 
@@ -561,7 +572,7 @@ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t
 
 bool ggml_cuda_mmq_fusion_is_efficient(
         const ggml_type type, const ggml_prec prec_requested, const int64_t nrows_x, const int64_t ncols, const int64_t nchannels, const int device) {
-    const ggml_type type_x = type == GGML_TYPE_TQ1_58 ? GGML_TYPE_TQ2_0 : type;
+    const ggml_type type_x = (!ggml_cuda_tq1_58_shadow_disabled() && type == GGML_TYPE_TQ1_58) ? GGML_TYPE_TQ2_0 : type;
     const int    cc    = ggml_cuda_info().devices[device].cc;
     const int    nsm   = ggml_cuda_info().devices[device].nsm;
     const size_t smpbo = ggml_cuda_info().devices[device].smpbo;

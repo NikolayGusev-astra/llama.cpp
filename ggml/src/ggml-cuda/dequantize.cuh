@@ -120,7 +120,7 @@ static __device__ __forceinline__ void tq1_58_decode_block_dequant_dev(const blo
 static __device__ __forceinline__ void dequantize_tq1_58(const void * vx, const int64_t ib, const int iqs, float2 & v) {
     const block_tq1_58 * x = (const block_tq1_58 *) vx;
 
-    const float d = x[ib].d;
+    const float d = tq1_58_d_f32(x + ib);
 
     int8_t q[QK_TQ1_58];
     tq1_58_decode_block_dequant_dev(x + ib, q);

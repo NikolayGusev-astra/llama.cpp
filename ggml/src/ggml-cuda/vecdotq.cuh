@@ -1155,7 +1155,7 @@ static __device__ __forceinline__ float vec_dot_tq1_58_q8_1(
         sumf += __low2float(bq8_1[k8].ds) * (float)sumi;
     }
 
-    return (float) bq->d * sumf;
+    return tq1_58_d_f32(bq) * sumf;
 }
 
 static __device__ __forceinline__ int ggml_cuda_tq2_0_unpack4(const uint32_t q, const int shift) {

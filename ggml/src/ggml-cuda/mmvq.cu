@@ -42,6 +42,17 @@ static constexpr __host__ __device__ bool mmvq_should_prefetch(ggml_type type) {
 }
 #endif
 
+
+// GGML_CUDA_TQ1_58_NO_SHADOW=1: use the direct TQ1_58 kernels instead of the
+// lazy TQ2_0 shadow copy. Saves ~0.97 GB of device memory; decode is slower.
+static bool ggml_cuda_tq1_58_shadow_disabled() {
+    static const bool disabled = [] {
+        const char * v = getenv("GGML_CUDA_TQ1_58_NO_SHADOW");
+        return v != nullptr && v[0] != '0' && v[0] != '\0';
+    }();
+    return disabled;
+}
+
 typedef float (*vec_dot_q_cuda_t)(const void * __restrict__ vbq, const block_q8_1 * __restrict__ bq8_1, const int & kbx, const int & iqs);
 
 static constexpr __device__ vec_dot_q_cuda_t get_vec_dot_q_cuda(ggml_type type) {
@@ -1802,7 +1813,7 @@ static __global__ void tq1_58_to_tq2_0_kernel(
                 out.qs[c*32 + m] = packed;
             }
         }
-        out.d = src[i].d;
+        out.d = tq1_58_d_half(&src[i]);
         dst[i] = out;
     }
 }
@@ -1930,7 +1941,7 @@ void ggml_cuda_mul_mat_vec_q(
 
     cudaStream_t stream = ctx.stream();
 
-    const bool src0_is_tq1_58 = src0->type == GGML_TYPE_TQ1_58;
+    const bool src0_is_tq1_58 = src0->type == GGML_TYPE_TQ1_58 && !ggml_cuda_tq1_58_shadow_disabled();
     const ggml_type type_x = src0_is_tq1_58 ? GGML_TYPE_TQ2_0 : src0->type;
     const void * src0_data = src0_is_tq1_58 ? ggml_cuda_tq1_58_get_shadow_tq2_0(src0, stream) : src0->data;
     const auto data_for_type = [&](const ggml_tensor * t) -> const void * {
@@ -2092,7 +2103,7 @@ void ggml_cuda_op_mul_mat_vec_q(
     const int stride_row_x = ne00 / ggml_blck_size(src0->type);
     const int stride_col_y = src1_padded_row_size / QK8_1;
 
-    const bool src0_is_tq1_58 = src0->type == GGML_TYPE_TQ1_58;
+    const bool src0_is_tq1_58 = src0->type == GGML_TYPE_TQ1_58 && !ggml_cuda_tq1_58_shadow_disabled();
     const ggml_type type_x = src0_is_tq1_58 ? GGML_TYPE_TQ2_0 : src0->type;
     const void * src0_data = src0_is_tq1_58
         ? (const char *) ggml_cuda_tq1_58_get_shadow_tq2_0(src0, stream) + (size_t) row_low * stride_row_x * sizeof(block_tq2_0)
